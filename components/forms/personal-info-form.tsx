@@ -1,5 +1,7 @@
+"use client";
+
 import { PersonalInfo } from "@/types/personal.type";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Label } from "../ui/label";
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
@@ -8,9 +10,11 @@ import { Button } from "../ui/button";
 export default function PersonalInfoForm({
   personalInfo,
   onSubmit,
+  isSaving = false,
 }: {
   personalInfo: PersonalInfo;
-  onSubmit: (data: Partial<PersonalInfo>) => void;
+  onSubmit: (data: Partial<PersonalInfo>) => void | Promise<void>;
+  isSaving?: boolean;
 }) {
   const [formData, setFormData] = useState({
     name: personalInfo.name || "",
@@ -28,10 +32,36 @@ export default function PersonalInfoForm({
     resumeUrl: personalInfo.resumeUrl || "",
   });
 
+  useEffect(() => {
+    setFormData({
+      name: personalInfo.name || "",
+      title: personalInfo.title || "",
+      bio: personalInfo.bio || "",
+      email: personalInfo.email || "",
+      phone: personalInfo.phone || "",
+      location: personalInfo.location || "",
+      company: personalInfo.company || "",
+      avatar: personalInfo.avatar || "👨‍💻",
+      github: personalInfo.socialLinks?.github || "",
+      linkedin: personalInfo.socialLinks?.linkedin || "",
+      twitter: personalInfo.socialLinks?.twitter || "",
+      website: personalInfo.socialLinks?.website || "",
+      resumeUrl: personalInfo.resumeUrl || "",
+    });
+  }, [personalInfo]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const data = {
-      ...formData,
+    const data: Partial<PersonalInfo> = {
+      name: formData.name,
+      title: formData.title,
+      bio: formData.bio,
+      email: formData.email,
+      phone: formData.phone,
+      location: formData.location,
+      company: formData.company,
+      avatar: formData.avatar,
+      resumeUrl: formData.resumeUrl,
       socialLinks: {
         github: formData.github,
         linkedin: formData.linkedin,
@@ -127,13 +157,24 @@ export default function PersonalInfoForm({
       </div>
 
       <div>
-        <Label htmlFor="avatar">Avatar (Emoji)</Label>
-        <Input
-          id="avatar"
-          value={formData.avatar}
-          onChange={(e) => setFormData({ ...formData, avatar: e.target.value })}
-          placeholder="👨‍💻"
-        />
+        <Label htmlFor="avatar">Avatar (Image URL or Emoji)</Label>
+        <div className="flex items-center gap-3 mt-1">
+          <Input
+            id="avatar"
+            value={formData.avatar}
+            onChange={(e) =>
+              setFormData({ ...formData, avatar: e.target.value })
+            }
+            placeholder="https://... or 👨‍💻"
+          />
+          {formData.avatar.startsWith("http") && (
+            <img
+              src={formData.avatar}
+              alt="Avatar preview"
+              className="w-10 h-10 rounded-full object-cover border shrink-0"
+            />
+          )}
+        </div>
       </div>
 
       <div className="space-y-4">
@@ -204,9 +245,10 @@ export default function PersonalInfoForm({
 
       <Button
         type="submit"
+        disabled={isSaving}
         className="w-full bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white"
       >
-        Update Personal Information
+        {isSaving ? "Updating..." : "Update Personal Information"}
       </Button>
     </form>
   );

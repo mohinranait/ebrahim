@@ -1,49 +1,60 @@
-import mongoose from "mongoose"
+import mongoose from "mongoose";
 
-const MONGODB_URI = process.env.NEXT_PUBLIC_DB_URL!
-
-if (!MONGODB_URI) {
-  throw new Error("Please define the NEXT_PUBLIC_DB_URL environment variable inside .env")
+function getMongoUri(): string {
+  const uri = process.env.MONGODB_URI || process.env.NEXT_PUBLIC_DB_URL;
+  if (!uri) {
+    throw new Error(
+      "Please define MONGODB_URI or NEXT_PUBLIC_DB_URL environment variable"
+    );
+  }
+  return uri;
 }
 
 interface GlobalWithMongoose {
   mongoose: {
-    conn: typeof mongoose | null
-    promise: Promise<typeof mongoose> | null
-  }
+    conn: typeof mongoose | null;
+    promise: Promise<typeof mongoose> | null;
+  };
 }
 
-declare const global: GlobalWithMongoose
+declare const global: GlobalWithMongoose;
 
-let cached = global.mongoose
+let cached = global.mongoose;
 
 if (!cached) {
-  cached = global.mongoose = { conn: null, promise: null }
+  cached = global.mongoose = { conn: null, promise: null };
 }
 
 async function connectDB() {
-  if (cached.conn) {
-    return cached.conn
+  if (cached.conn && cached.conn.connection.readyState === 1) {
+    return cached.conn;
+  }
+
+  if (cached.conn && cached.conn.connection.readyState !== 1) {
+    cached.conn = null;
+    cached.promise = null;
   }
 
   if (!cached.promise) {
+    const uri = getMongoUri();
     const opts = {
       bufferCommands: false,
-    }
+      serverSelectionTimeoutMS: 10000,
+    };
 
-    cached.promise = mongoose.connect(MONGODB_URI, opts).then((mongoose) => {
-      return mongoose
-    })
+    cached.promise = mongoose.connect(uri, opts).then((mongooseInstance) => {
+      return mongooseInstance;
+    });
   }
 
   try {
-    cached.conn = await cached.promise
+    cached.conn = await cached.promise;
   } catch (e) {
-    cached.promise = null
-    throw e
+    cached.promise = null;
+    throw e;
   }
 
-  return cached.conn
+  return cached.conn;
 }
 
-export default connectDB
+export default connectDB;

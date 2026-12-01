@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server"
+import { revalidatePath } from "next/cache"
 import connectDB from "@/lib/mongodb"
+
+export const dynamic = "force-dynamic"
 import Project from "@/models/Project"
 import Skill from "@/models/Skill"
 import PersonalInfo from "@/models/PersonalInfo"

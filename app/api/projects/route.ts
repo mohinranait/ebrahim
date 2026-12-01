@@ -1,6 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server"
+import { revalidatePath } from "next/cache"
 import connectDB from "@/lib/mongodb"
 import Project from "@/models/Project"
+
+export const dynamic = "force-dynamic"
 
 export async function GET(request: NextRequest, ) {
   try {

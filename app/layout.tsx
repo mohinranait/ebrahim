@@ -1,49 +1,47 @@
 import type React from "react";
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
+import { Toaster } from "@/components/ui/sonner";
 
-const inter = Inter({ subsets: ["latin"] });
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-mono",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
-  title: "MERN Stack Developer Portfolio | Full Stack Web Developer",
+  title: "Md. Ebrahim — Full-Stack & MERN Web Developer",
   description:
-    "Professional MERN stack developer with expertise in React, Node.js, MongoDB, and Express.js. Currently working at sdb it with 10+ developers team. View my projects and experience.",
+    "Full-stack web developer specializing in Next.js, React, TypeScript, Node.js, and MongoDB. Crafting fast, scalable, and modern web applications.",
   keywords:
-    "MERN developer, Full Stack Developer, React Developer, Node.js Developer, MongoDB, Express.js, JavaScript, TypeScript, Web Development, Portfolio",
-  authors: [{ name: "MERN Developer" }],
-  creator: "MERN Developer",
-  publisher: "MERN Developer",
+    "Md. Ebrahim, MERN developer, Full Stack Developer, Next.js Developer, React Developer, Node.js, TypeScript, MongoDB, Web Development, Portfolio",
+  authors: [{ name: "Md. Ebrahim" }],
+  creator: "Md. Ebrahim",
+  publisher: "Md. Ebrahim",
   robots: "index, follow",
   openGraph: {
     type: "website",
     locale: "en_US",
-    url: "https://yourportfolio.com",
-    title: "MERN Stack Developer Portfolio",
+    url: "https://ebrahim-beta.vercel.app",
+    title: "Md. Ebrahim — Full-Stack Web Developer Portfolio",
     description:
-      "Professional MERN stack developer portfolio showcasing projects and experience",
-    siteName: "MERN Developer Portfolio",
-    images: [
-      {
-        url: "/og-image.jpg",
-        width: 1200,
-        height: 630,
-        alt: "MERN Stack Developer Portfolio",
-      },
-    ],
+      "Full-stack web developer building modern products with Next.js, TypeScript, React, Node.js, and MongoDB.",
+    siteName: "Md. Ebrahim Portfolio",
   },
   twitter: {
     card: "summary_large_image",
-    title: "MERN Stack Developer Portfolio",
+    title: "Md. Ebrahim — Full-Stack Web Developer Portfolio",
     description:
-      "Professional MERN stack developer portfolio showcasing projects and experience",
-    images: ["/og-image.jpg"],
+      "Full-stack web developer building modern products with Next.js, TypeScript, React, Node.js, and MongoDB.",
   },
-  alternates: {
-    canonical: "https://yourportfolio.com",
-  },
-  generator: "v0.dev",
 };
 
 export default function RootLayout({
@@ -52,44 +50,55 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`${jakarta.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+    >
       <head>
-        <link rel="icon" href="/favicon.ico" />
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-        <meta name="theme-color" content="#3B82F6" />
+        <meta name="theme-color" content="#10B981" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
             __html: JSON.stringify({
               "@context": "https://schema.org",
               "@type": "Person",
-              name: "MERN Stack Developer",
-              jobTitle: "Full Stack Developer",
+              name: "Md. Ebrahim",
+              jobTitle: "Full-Stack Web Developer",
               worksFor: {
                 "@type": "Organization",
-                name: "sdb it",
+                name: "SDB IT",
               },
-              url: "https://yourportfolio.com",
+              url: "https://ebrahim-beta.vercel.app",
               sameAs: [
-                "https://github.com/yourusername",
-                "https://linkedin.com/in/yourusername",
+                "https://github.com/mohinranait",
+                "https://www.linkedin.com/in/mohinrana/",
               ],
               knowsAbout: [
+                "Next.js",
                 "React",
+                "TypeScript",
                 "Node.js",
                 "MongoDB",
                 "Express.js",
-                "JavaScript",
-                "TypeScript",
+                "Tailwind CSS",
               ],
               description:
-                "Professional MERN stack developer with expertise in full-stack web development",
+                "Full-stack MERN web developer building fast, scalable web applications.",
             }),
           }}
         />
       </head>
-      <body className={` overflow-x-hidden ${inter.className}`}>
-        {children}
+      <body className="min-h-screen overflow-x-hidden bg-background font-sans text-foreground">
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="dark"
+          enableSystem
+          disableTransitionOnChange
+        >
+          {children}
+          <Toaster richColors position="bottom-right" />
+        </ThemeProvider>
       </body>
     </html>
   );

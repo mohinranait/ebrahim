@@ -35,34 +35,12 @@ const AdminDashboardLayout = ({ children }: PropTypes) => {
 
   const handleSeedDatabase = async () => {
     const result = await apiRequest("/api/seed", { method: "POST" });
-    const [personalInfo, setPersonalInfo] = useState<PersonalInfo | null>(null);
-
-    // API calls
-    const {
-      data: projects,
-      loading: projectsLoading,
-      refetch: refetchProjects,
-    } = useApi<TProject[]>("/api/projects");
-    const {
-      data: skills,
-      loading: skillsLoading,
-      refetch: refetchSkills,
-    } = useApi<TSkill[]>("/api/skills");
-
-    const fetchPersonalInfo = async () => {
-      const result = await apiRequest<PersonalInfo>("/api/personal-info");
-      if (result.success && result.data) {
-        setPersonalInfo(result.data);
-      }
-    };
 
     if (result.success) {
       alert("Database seeded successfully!");
-      refetchProjects();
-      refetchSkills();
-      fetchPersonalInfo();
+      window.location.reload();
     } else {
-      alert("Failed to seed database");
+      alert(result.error || "Failed to seed database");
     }
   };
 
@@ -81,10 +59,9 @@ const AdminDashboardLayout = ({ children }: PropTypes) => {
         </div>
 
         <nav className="px-4 space-y-2">
-          {adminLeftMenus.map((item, index) => (
-            <Link href={`${item?.link}`}>
+          {adminLeftMenus.map((item) => (
+            <Link key={item.label} href={`${item?.link}`}>
               <motion.button
-                key={item.label}
                 whileHover={{ x: 4 }}
                 className={`w-full flex items-center space-x-3 px-4 py-3 rounded-lg transition-colors duration-200 ${
                   pathName === item?.link
