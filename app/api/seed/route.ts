@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { revalidatePath } from "next/cache"
+import { revalidatePath, revalidateTag } from "next/cache"
 import connectDB from "@/lib/mongodb"
 
 export const dynamic = "force-dynamic"
@@ -151,6 +151,9 @@ export async function POST() {
     await Technology.deleteMany({})
     await Technology.insertMany(technologiesData)
 
+    revalidateTag("portfolio")
+    revalidatePath("/")
+
     return NextResponse.json({
       success: true,
       message: "Database seeded successfully",
@@ -164,6 +167,9 @@ export async function POST() {
     })
   } catch (error) {
     console.error("Seed error:", error)
+    revalidateTag("portfolio")
+    revalidatePath("/")
+
     return NextResponse.json({ success: false, error: "Failed to seed database" }, { status: 500 })
   }
 }

@@ -1,6 +1,7 @@
 "use client";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
+import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Card,
@@ -19,10 +20,14 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import {
+  ArrowDown,
+  ArrowUp,
   Code,
   Database,
   Edit,
   Plus,
+  RotateCcw,
+  Save,
   Server,
   Smartphone,
   Trash2,
@@ -66,6 +71,56 @@ const DashboardPage = () => {
 
   const [editingSkill, setEditingSkill] = useState<TSkill | null>(null);
   const [isSkillDialogOpen, setIsSkillDialogOpen] = useState(false);
+  const [orderedSkills, setOrderedSkills] = useState<TSkill[]>([]);
+  const [hasOrderChanges, setHasOrderChanges] = useState(false);
+  const [savingOrder, setSavingOrder] = useState(false);
+
+  useEffect(() => {
+    if (skills) {
+      setOrderedSkills(skills);
+      setHasOrderChanges(false);
+    }
+  }, [skills]);
+
+  const moveSkill = (index: number, direction: "up" | "down") => {
+    const targetIndex = direction === "up" ? index - 1 : index + 1;
+    if (targetIndex < 0 || targetIndex >= orderedSkills.length) return;
+    const next = [...orderedSkills];
+    const [moved] = next.splice(index, 1);
+    next.splice(targetIndex, 0, moved);
+    setOrderedSkills(next);
+    setHasOrderChanges(true);
+  };
+
+  const handleResetSkillOrder = () => {
+    if (skills) {
+      setOrderedSkills(skills);
+      setHasOrderChanges(false);
+    }
+  };
+
+  const handleSaveSkillOrder = async () => {
+    if (orderedSkills.length === 0) return;
+    setSavingOrder(true);
+    const result = await apiRequest<TSkill[]>("/api/skills/reorder", {
+      method: "PUT",
+      body: JSON.stringify({
+        orderedIds: orderedSkills.map((skill) => skill._id),
+      }),
+    });
+
+    if (result.success) {
+      if (result.data) {
+        setOrderedSkills(result.data);
+      }
+      setHasOrderChanges(false);
+      toast.success("Skill positions saved! Home page updated.");
+      refetchSkills();
+    } else {
+      toast.error(result.error || "Failed to save skill order");
+    }
+    setSavingOrder(false);
+  };
 
   // Add these state variables
   const [editingExperience, setEditingExperience] = useState<Experience | null>(
@@ -241,96 +296,160 @@ const DashboardPage = () => {
         <TabsContent value="skills" className="space-y-6">
           <Card className="bg-white/20 dark:bg-gray-800/20 backdrop-blur-xl border border-white/30 dark:border-gray-700/30">
             <CardHeader>
-              <div className="flex justify-between items-center">
+              <div className="flex flex-wrap justify-between items-center gap-3">
                 <div>
                   <CardTitle className="text-gray-800 dark:text-white">
                     Skills
                   </CardTitle>
                   <CardDescription className="text-gray-600 dark:text-gray-300">
-                    Manage your technical skills
+                    Use Up / Down arrows to arrange skills, then click Save Order
                   </CardDescription>
                 </div>
-                <Button
-                  onClick={() => setIsSkillDialogOpen(true)}
-                  className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white"
-                >
-                  <Plus className="mr-2 h-4 w-4" />
-                  Add Skill
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {hasOrderChanges && (
+                    <>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleResetSkillOrder}
+                        disabled={savingOrder}
+                      >
+                        <RotateCcw className="mr-1.5 h-4 w-4" />
+                        Reset
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={handleSaveSkillOrder}
+                        disabled={savingOrder}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                      >
+                        <Save className="mr-1.5 h-4 w-4" />
+                        {savingOrder ? "Saving..." : "Save Order"}
+                      </Button>
+                    </>
+                  )}
+                  <Button
+                    onClick={() => {
+                      setEditingSkill(null);
+                      setIsSkillDialogOpen(true);
+                    }}
+                    className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white"
+                  >
+                    <Plus className="mr-2 h-4 w-4" />
+                    Add Skill
+                  </Button>
+                </div>
               </div>
             </CardHeader>
             <CardContent>
               {skillsLoading ? (
                 <div className="text-center py-8">Loading skills...</div>
               ) : (
-                <div className="grid md:grid-cols-2 gap-4">
-                  {skills?.map((skill) => {
+                <div className="space-y-3">
+                  {orderedSkills.map((skill, index) => {
                     const IconComponent =
-                      (!skill.icon && iconMap[skill.icon]) || Code;
+                      (skill.icon && iconMap[skill.icon]) || Code;
                     return (
                       <motion.div
                         key={skill._id}
-                        initial={{ opacity: 0, scale: 0.9 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        className="p-4 rounded-lg bg-white/10 dark:bg-gray-700/10 border border-white/20 dark:border-gray-600/20"
+                        layout
+                        transition={{ type: "spring", stiffness: 400, damping: 32 }}
+                        className="p-4 rounded-xl bg-white/10 dark:bg-gray-800/40 border border-white/20 dark:border-gray-700/60 flex items-center gap-4"
                       >
-                        <div className="flex items-center justify-between mb-2">
-                          <h3 className="font-semibold text-gray-800 dark:text-white">
-                            {skill.name}
-                          </h3>
-                          <div className="flex items-center space-x-2">
+                        {/* Position & Up/Down Reorder Controls */}
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="w-7 text-center font-mono text-xs font-semibold text-muted-foreground">
+                            #{index + 1}
+                          </span>
+                          <div className="flex flex-col gap-1">
                             <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => {
-                                setEditingSkill(skill);
-                                setIsSkillDialogOpen(true);
-                              }}
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              aria-label={`Move ${skill.name} up`}
+                              disabled={index === 0 || savingOrder}
+                              onClick={() => moveSkill(index, "up")}
+                              className="h-7 w-7"
                             >
-                              <Edit className="h-4 w-4" />
+                              <ArrowUp className="h-3.5 w-3.5" />
                             </Button>
                             <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleDeleteSkill(skill._id)}
-                              className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              aria-label={`Move ${skill.name} down`}
+                              disabled={
+                                index === orderedSkills.length - 1 ||
+                                savingOrder
+                              }
+                              onClick={() => moveSkill(index, "down")}
+                              className="h-7 w-7"
                             >
-                              <Trash2 className="h-4 w-4" />
+                              <ArrowDown className="h-3.5 w-3.5" />
                             </Button>
                           </div>
                         </div>
-                        <div className="flex gap-3">
-                          <div className="rounded flex items-center justify-center h-[50px] w-[50px] ring-1 ring-purple-500 ">
-                            {skill?.image ? (
-                              <Image
-                                src={skill?.image}
-                                width={50}
-                                height={50}
-                                alt="image"
-                                className="rounded object-cover"
-                              />
-                            ) : (
-                              <span>
-                                <IconComponent />
-                              </span>
-                            )}
+
+                        {/* Icon */}
+                        <div className="rounded-lg flex items-center justify-center h-12 w-12 shrink-0 bg-white/95 dark:bg-slate-100 p-1.5 border border-border">
+                          {skill?.image ? (
+                            <Image
+                              src={skill.image}
+                              width={40}
+                              height={40}
+                              alt={skill.name}
+                              className="h-9 w-9 object-contain"
+                            />
+                          ) : (
+                            <IconComponent className="h-5 w-5 text-slate-800" />
+                          )}
+                        </div>
+
+                        {/* Details */}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mb-1.5">
+                            <h3 className="font-semibold text-sm sm:text-base text-gray-800 dark:text-white">
+                              {skill.name}
+                            </h3>
+                            <Badge variant="outline" className="text-[11px] capitalize">
+                              {skill.category}
+                            </Badge>
+                            <span className="text-xs font-mono text-emerald-500 font-medium">
+                              {skill.level}%
+                            </span>
                           </div>
-                          <div className="flex-1">
-                            <div className="flex items-center justify-between mb-2">
-                              <Badge variant="outline" className="text-xs">
-                                {skill.category}
-                              </Badge>
-                              <span className="text-sm text-gray-600 dark:text-gray-300">
-                                {skill.level}%
-                              </span>
-                            </div>
-                            <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-                              <div
-                                className="bg-gradient-to-r from-blue-600 to-purple-600 h-2 rounded-full transition-all duration-300"
-                                style={{ width: `${skill.level}%` }}
-                              ></div>
-                            </div>
+                          <div className="w-full max-w-md bg-gray-200 dark:bg-gray-700 rounded-full h-1.5">
+                            <div
+                              className="bg-gradient-to-r from-emerald-500 to-cyan-500 h-1.5 rounded-full transition-all duration-300"
+                              style={{ width: `${skill.level}%` }}
+                            />
                           </div>
+                        </div>
+
+                        {/* Edit / Delete Actions */}
+                        <div className="flex items-center gap-1 shrink-0 ml-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Edit ${skill.name}`}
+                            onClick={() => {
+                              setEditingSkill(skill);
+                              setIsSkillDialogOpen(true);
+                            }}
+                          >
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Delete ${skill.name}`}
+                            onClick={() => handleDeleteSkill(skill._id)}
+                            className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
                         </div>
                       </motion.div>
                     );
@@ -355,7 +474,10 @@ const DashboardPage = () => {
                   </CardDescription>
                 </div>
                 <Button
-                  onClick={() => setIsExperienceDialogOpen(true)}
+                  onClick={() => {
+                    setEditingExperience(null);
+                    setIsExperienceDialogOpen(true);
+                  }}
                   className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white"
                 >
                   <Plus className="mr-2 h-4 w-4" />
@@ -406,9 +528,11 @@ const DashboardPage = () => {
                             -{" "}
                             {experience.current
                               ? "Present"
-                              : new Date(
-                                  experience.endDate!
-                                ).toLocaleDateString()}
+                              : experience.endDate
+                                ? new Date(
+                                    experience.endDate
+                                  ).toLocaleDateString()
+                                : "N/A"}
                           </span>
                           {experience.teamSize && (
                             <span>{experience.teamSize}</span>

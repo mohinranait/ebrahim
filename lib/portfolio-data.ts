@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import connectDB from "@/lib/mongodb";
 import PersonalInfo from "@/models/PersonalInfo";
 import Project from "@/models/Project";
@@ -12,9 +13,9 @@ import type { Experience as TExperience } from "@/types/exprience.type";
 export interface TTechnologyItem {
   _id: string;
   name: string;
-  category: string;
-  icon: string;
-  color: string;
+  category?: string;
+  icon?: string;
+  color?: string;
   description?: string;
 }
 
@@ -53,24 +54,37 @@ export interface GitHubProfileSummary {
 const FALLBACK_PERSONAL_INFO: TPersonalInfo = {
   _id: "default",
   name: "Md. Ebrahim",
-  title: "MERN Stack Developer",
-  bio: "Full-stack web developer specializing in Next.js, React, TypeScript, Node.js, and MongoDB. Building fast, scalable, and thoughtfully crafted web applications.",
+  title: "Full-Stack Web Developer",
+  bio: "Full-Stack Web Developer with 2.5+ years of experience building scalable ERP, POS, SaaS, and e-commerce applications.",
   email: "ebrahimit49@gmail.com",
   phone: "+8801728068200",
   location: "Dhaka, Bangladesh",
-  company: "SDB IT",
+  company: "AkaarIT LTD",
   joinDate: "2024-03-01T00:00:00.000Z",
+  experienceYears: "2.5+",
   avatar: "/ebrahim.png",
   socialLinks: {
     github: "https://github.com/mohinranait",
     linkedin: "https://www.linkedin.com/in/mohinrana/",
-    website: "https://ebrahim-beta.vercel.app/",
+    website: "https://ebrahim-delta.vercel.app/",
   },
   resumeUrl: "/cv",
 };
 
-function serialize<T>(value: unknown): T {
-  return JSON.parse(JSON.stringify(value)) as T;
+function toPlain(value: any): any {
+  if (value === null || value === undefined) return value;
+  if (value instanceof Date) return value.toISOString();
+  if (Array.isArray(value)) return value.map(toPlain);
+  if (typeof value === "object") {
+    if (typeof value.toHexString === "function") return value.toHexString();
+    const out: Record<string, any> = {};
+    for (const key of Object.keys(value)) {
+      if (key === "__v") continue;
+      out[key] = toPlain(value[key]);
+    }
+    return out;
+  }
+  return value;
 }
 
 export function extractGithubUsername(githubUrl?: string): string {
@@ -84,31 +98,45 @@ export function extractGithubUsername(githubUrl?: string): string {
   }
 }
 
-export async function getPortfolioData(): Promise<PortfolioData> {
+export async function getPortfolioDataUncached(): Promise<PortfolioData> {
   try {
     await connectDB();
 
     const [personalDoc, projectDocs, skillDocs, experienceDocs, techDocs] =
       await Promise.all([
-        PersonalInfo.findOne({}).lean(),
-        Project.find({ status: true })
-          .sort({ topPriority: -1, createdAt: -1 })
+        PersonalInfo.findOne({})
+          .select("-__v -createdAt -updatedAt")
           .lean(),
-        Skill.find({}).sort({ order: 1, level: -1, createdAt: -1 }).lean(),
+        Project.find({ status: true })
+          .select(
+            "title description image technologies liveUrl githubUrl featured status topPriority order"
+          )
+          .sort({ order: 1, topPriority: -1, createdAt: -1 })
+          .lean(),
+        Skill.find({})
+          .select("name level category icon image color status order")
+          .sort({ order: 1, createdAt: -1 })
+          .lean(),
         Experience.find({})
+          .select(
+            "company position type startDate endDate current description achievements technologies teamSize location order"
+          )
           .sort({ current: -1, startDate: -1, order: 1 })
           .lean(),
-        Technology.find({}).sort({ order: 1, name: 1 }).lean(),
+        Technology.find({})
+          .select("name category icon color")
+          .sort({ order: 1, name: 1 })
+          .lean(),
       ]);
 
     return {
       personalInfo: personalDoc
-        ? serialize<TPersonalInfo>(personalDoc)
+        ? (toPlain(personalDoc) as TPersonalInfo)
         : FALLBACK_PERSONAL_INFO,
-      projects: serialize<TProject[]>(projectDocs || []),
-      skills: serialize<TSkill[]>(skillDocs || []),
-      experiences: serialize<TExperience[]>(experienceDocs || []),
-      technologies: serialize<TTechnologyItem[]>(techDocs || []),
+      projects: (toPlain(projectDocs) as TProject[]) || [],
+      skills: (toPlain(skillDocs) as TSkill[]) || [],
+      experiences: (toPlain(experienceDocs) as TExperience[]) || [],
+      technologies: (toPlain(techDocs) as TTechnologyItem[]) || [],
     };
   } catch (error) {
     console.error("Failed to load portfolio data from MongoDB:", error);
@@ -122,7 +150,13 @@ export async function getPortfolioData(): Promise<PortfolioData> {
   }
 }
 
-export async function getGitHubSummary(
+export const getPortfolioData = unstable_cache(
+  async () => getPortfolioDataUncached(),
+  ["portfolio-home-data-v1"],
+  { revalidate: 300, tags: ["portfolio"] }
+);
+
+async function fetchGitHubSummaryUncached(
   username = "mohinranait"
 ): Promise<GitHubProfileSummary> {
   const cleanUser = username.replace(/[^a-zA-Z0-9-]/g, "") || "mohinranait";
@@ -133,7 +167,7 @@ export async function getGitHubSummary(
 
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 3500);
+    const timeout = setTimeout(() => controller.abort(), 1800);
 
     const [userRes, reposRes] = await Promise.all([
       fetch(`https://api.github.com/users/${cleanUser}`, {
@@ -142,7 +176,7 @@ export async function getGitHubSummary(
         next: { revalidate: 3600 },
       }),
       fetch(
-        `https://api.github.com/users/${cleanUser}/repos?sort=updated&per_page=12`,
+        `https://api.github.com/users/${cleanUser}/repos?sort=updated&per_page=10`,
         {
           headers,
           signal: controller.signal,
@@ -157,8 +191,10 @@ export async function getGitHubSummary(
       throw new Error(`GitHub API responded with ${userRes.status}`);
     }
 
-    const userData = await userRes.json();
-    const reposData = await reposRes.json();
+    const [userData, reposData] = await Promise.all([
+      userRes.json(),
+      reposRes.json(),
+    ]);
 
     const filteredRepos: GitHubRepoSummary[] = Array.isArray(reposData)
       ? reposData
@@ -190,9 +226,9 @@ export async function getGitHubSummary(
   } catch {
     return {
       username: cleanUser,
-      public_repos: 25,
-      followers: 10,
-      following: 12,
+      public_repos: 90,
+      followers: 4,
+      following: 5,
       avatar_url: "",
       html_url: `https://github.com/${cleanUser}`,
       repos: [],
@@ -201,3 +237,9 @@ export async function getGitHubSummary(
     };
   }
 }
+
+export const getGitHubSummary = unstable_cache(
+  async (username = "mohinranait") => fetchGitHubSummaryUncached(username),
+  ["github-profile-summary-v1"],
+  { revalidate: 3600, tags: ["github"] }
+);

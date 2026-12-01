@@ -1,10 +1,21 @@
+"use client";
+
 import { Experience } from "@/types/exprience.type";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Label } from "../ui/label";
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
 import { Button } from "../ui/button";
 import GlobalModal from "../common/global-modal";
+import { computeDurationLabel } from "@/lib/portfolio-utils";
+import { toast } from "sonner";
+
+function toDateInputValue(dateStr?: string): string {
+  if (!dateStr) return "";
+  const parsed = new Date(dateStr);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return parsed.toISOString().split("T")[0];
+}
 
 export default function ExperienceForm({
   experience,
@@ -13,64 +24,23 @@ export default function ExperienceForm({
   isOpen,
 }: {
   experience: Experience | null;
-  onSubmit: (experience: any) => void;
+  onSubmit: (experience: any) => void | Promise<void>;
   onCancel: () => void;
   isOpen: boolean;
 }) {
   const [formData, setFormData] = useState({
-    company: experience?.company || "",
-    position: experience?.position || "",
-    type: experience?.type || "full-time",
-    startDate: experience?.startDate ? experience.startDate.split("T")[0] : "",
-    endDate: experience?.endDate ? experience.endDate.split("T")[0] : "",
-    current: experience?.current || false,
-    description: experience?.description || "",
-    achievements: experience?.achievements.join("\n") || "",
-    technologies: experience?.technologies.join(", ") || "",
-    teamSize: experience?.teamSize || "",
-    location: experience?.location || "",
+    company: "",
+    position: "",
+    type: "full-time",
+    startDate: "",
+    endDate: "",
+    current: false,
+    description: "",
+    achievements: "",
+    technologies: "",
+    teamSize: "",
+    location: "",
   });
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const experienceData = {
-      ...formData,
-      achievements: formData.achievements.split("\n").filter((a) => a.trim()),
-      technologies: formData.technologies
-        .split(",")
-        .map((tech) => tech.trim())
-        .filter((t) => t),
-      startDate: new Date(formData.startDate),
-      endDate: formData.current
-        ? undefined
-        : formData.endDate
-        ? new Date(formData.endDate)
-        : undefined,
-      ...(experience && { _id: experience._id }),
-    };
-    onSubmit(experienceData);
-    resetForm();
-  };
-
-  useEffect(() => {
-    if (experience) {
-      setFormData({
-        company: experience?.company || "",
-        position: experience?.position || "",
-        type: experience?.type || "full-time",
-        startDate: experience?.startDate
-          ? experience.startDate.split("T")[0]
-          : "",
-        endDate: experience?.endDate ? experience.endDate.split("T")[0] : "",
-        current: experience?.current || false,
-        description: experience?.description || "",
-        achievements: experience?.achievements.join("\n") || "",
-        technologies: experience?.technologies.join(", ") || "",
-        teamSize: experience?.teamSize || "",
-        location: experience?.location || "",
-      });
-    }
-  }, [experience]);
 
   const resetForm = () => {
     setFormData({
@@ -88,39 +58,132 @@ export default function ExperienceForm({
     });
   };
 
+  useEffect(() => {
+    if (!isOpen) return;
+    if (experience) {
+      setFormData({
+        company: experience.company || "",
+        position: experience.position || "",
+        type: experience.type || "full-time",
+        startDate: toDateInputValue(experience.startDate),
+        endDate: toDateInputValue(experience.endDate),
+        current: Boolean(experience.current),
+        description: experience.description || "",
+        achievements: Array.isArray(experience.achievements)
+          ? experience.achievements.join("\n")
+          : "",
+        technologies: Array.isArray(experience.technologies)
+          ? experience.technologies.join(", ")
+          : "",
+        teamSize: experience.teamSize || "",
+        location: experience.location || "",
+      });
+    } else {
+      resetForm();
+    }
+  }, [experience, isOpen]);
+
+  const durationPreview = useMemo(() => {
+    if (!formData.startDate) return "";
+    return computeDurationLabel(
+      formData.startDate,
+      formData.endDate || undefined,
+      formData.current
+    );
+  }, [formData.startDate, formData.endDate, formData.current]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!formData.company.trim() || !formData.position.trim()) {
+      toast.error("Company and Position are required.");
+      return;
+    }
+
+    if (!formData.startDate) {
+      toast.error("Please select a Start Date.");
+      return;
+    }
+
+    if (!formData.current && formData.endDate) {
+      if (new Date(formData.endDate) < new Date(formData.startDate)) {
+        toast.error("End Date cannot be earlier than Start Date.");
+        return;
+      }
+    }
+
+    const experienceData = {
+      company: formData.company.trim(),
+      position: formData.position.trim(),
+      type: formData.type,
+      location: formData.location.trim(),
+      teamSize: formData.teamSize.trim(),
+      description: formData.description.trim(),
+      current: formData.current,
+      achievements: formData.achievements
+        .split("\n")
+        .map((a) => a.trim())
+        .filter(Boolean),
+      technologies: formData.technologies
+        .split(",")
+        .map((tech) => tech.trim())
+        .filter(Boolean),
+      startDate: new Date(formData.startDate).toISOString(),
+      endDate: formData.current
+        ? null
+        : formData.endDate
+          ? new Date(formData.endDate).toISOString()
+          : null,
+      ...(experience && { _id: experience._id }),
+    };
+
+    await onSubmit(experienceData);
+  };
+
   return (
     <GlobalModal
       open={isOpen}
-      setOpen={() => {
-        resetForm();
-        onCancel();
+      setOpen={(open) => {
+        if (!open) {
+          resetForm();
+          onCancel();
+        }
       }}
       title={
-        <div className="flex  text-white items-center gap-2">
-          {experience ? "Update " : "Create new "} exprience
+        <div className="flex text-white items-center gap-2">
+          {experience ? "Update Experience" : "Create New Experience"}
         </div>
       }
-      subTitle="Securely add your payment details to continue  shopping"
+      subTitle="Manage role details, dates, and calculated duration"
       withFooter={
         <div className="grid grid-cols-2 w-full gap-2 items-center">
           <Button
-            onClick={() => onCancel()}
+            type="button"
+            onClick={() => {
+              resetForm();
+              onCancel();
+            }}
             variant="outline"
-            className=" h-10 w-full "
+            className="h-10 w-full"
           >
             Cancel
           </Button>
           <Button
-            onClick={handleSubmit}
-            className=" w-full h-10 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white"
+            type="submit"
+            form="experience-modal-form"
+            className="w-full h-10 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white"
           >
             {experience ? "Update" : "Create"} Experience
           </Button>
         </div>
       }
-      className="!w-[550px]"
+      className="!w-[560px]"
     >
-      <form onSubmit={handleSubmit} className="space-y-4 ">
+      <form
+        id="experience-modal-form"
+        onSubmit={handleSubmit}
+        className="space-y-4"
+      >
         <div className="grid md:grid-cols-2 gap-4">
           <div>
             <Label htmlFor="company">Company</Label>
@@ -155,7 +218,7 @@ export default function ExperienceForm({
               onChange={(e) =>
                 setFormData({ ...formData, type: e.target.value })
               }
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full h-10 px-3 py-2 border border-input bg-background text-foreground rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-ring"
               required
             >
               <option value="internship">Internship</option>
@@ -195,7 +258,7 @@ export default function ExperienceForm({
             <Input
               id="endDate"
               type="date"
-              value={formData.endDate}
+              value={formData.current ? "" : formData.endDate}
               onChange={(e) =>
                 setFormData({ ...formData, endDate: e.target.value })
               }
@@ -204,21 +267,29 @@ export default function ExperienceForm({
           </div>
         </div>
 
-        <div className="flex items-center space-x-2">
-          <input
-            type="checkbox"
-            id="current"
-            checked={formData.current}
-            onChange={(e) =>
-              setFormData({
-                ...formData,
-                current: e.target.checked,
-                endDate: e.target.checked ? "" : formData.endDate,
-              })
-            }
-            className="rounded"
-          />
-          <Label htmlFor="current">Currently working here</Label>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center space-x-2">
+            <input
+              type="checkbox"
+              id="current"
+              checked={formData.current}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  current: e.target.checked,
+                  endDate: e.target.checked ? "" : formData.endDate,
+                })
+              }
+              className="rounded"
+            />
+            <Label htmlFor="current">Currently working here</Label>
+          </div>
+
+          {durationPreview && (
+            <span className="text-xs font-mono px-2.5 py-1 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              Duration: {durationPreview}
+            </span>
+          )}
         </div>
 
         <div>
@@ -242,7 +313,7 @@ export default function ExperienceForm({
               setFormData({ ...formData, description: e.target.value })
             }
             rows={3}
-            required
+            placeholder="Summary of your responsibilities and impact..."
           />
         </div>
 
@@ -254,7 +325,7 @@ export default function ExperienceForm({
             onChange={(e) =>
               setFormData({ ...formData, achievements: e.target.value })
             }
-            rows={4}
+            rows={3}
             placeholder="Each achievement on a new line"
           />
         </div>
@@ -267,7 +338,7 @@ export default function ExperienceForm({
             onChange={(e) =>
               setFormData({ ...formData, technologies: e.target.value })
             }
-            placeholder="React, Node.js, MongoDB"
+            placeholder="Next.js, TypeScript, Prisma, PostgreSQL"
           />
         </div>
       </form>

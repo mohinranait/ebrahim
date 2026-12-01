@@ -78,8 +78,10 @@ export function HeroSection({
   }, []);
 
   const yearsExp = useMemo(
-    () => computeExperienceYears(personalInfo.joinDate),
-    [personalInfo.joinDate]
+    () =>
+      personalInfo.experienceYears?.trim() ||
+      computeExperienceYears(personalInfo.joinDate),
+    [personalInfo.experienceYears, personalInfo.joinDate]
   );
 
   const handleCopyEmail = async () => {
@@ -271,7 +273,7 @@ export function HeroSection({
                 <Button
                   size="lg"
                   variant="outline"
-                  className="rounded-xl border-border hover:bg-secondary font-medium px-5 gap-2"
+                  className="rounded-xl border-border bg-card/80 text-foreground hover:bg-secondary hover:text-foreground hover:border-emerald-500/50 font-medium px-5 gap-2"
                 >
                   <FileText className="w-4 h-4 text-emerald-500" />
                   Interactive CV
@@ -287,7 +289,7 @@ export function HeroSection({
                   <Button
                     size="lg"
                     variant="ghost"
-                    className="rounded-xl text-muted-foreground hover:text-foreground gap-2"
+                    className="rounded-xl text-muted-foreground hover:bg-secondary hover:text-foreground gap-2"
                   >
                     <Download className="w-4 h-4" />
                     Resume PDF
@@ -436,7 +438,11 @@ export function HeroSection({
                       </span>
                       ,{" "}
                       <span className="text-emerald-400">
-                        &quot;Node.js&quot;
+                        &quot;Prisma&quot;
+                      </span>
+                      ,{" "}
+                      <span className="text-emerald-400">
+                        &quot;PostgreSQL&quot;
                       </span>
                       ,{" "}
                       <span className="text-emerald-400">

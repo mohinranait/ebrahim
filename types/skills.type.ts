@@ -7,4 +7,5 @@ export interface TSkill {
   image: string;
   color: string;
   status: boolean;
+  order?: number;
 }

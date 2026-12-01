@@ -8,6 +8,7 @@ export interface PersonalInfo {
   location: string;
   company: string;
   joinDate: string;
+  experienceYears?: string;
   avatar: string;
   socialLinks: {
     github?: string;

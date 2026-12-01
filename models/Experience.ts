@@ -28,7 +28,7 @@ const ExperienceSchema = new mongoose.Schema(
     },
     description: {
       type: String,
-      required: true,
+      default: "",
     },
     achievements: [
       {
@@ -58,5 +58,7 @@ const ExperienceSchema = new mongoose.Schema(
     timestamps: true,
   },
 )
+
+ExperienceSchema.index({ current: -1, startDate: -1, order: 1 })
 
 export default mongoose.models.Experience || mongoose.model("Experience", ExperienceSchema)

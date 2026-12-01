@@ -30,6 +30,10 @@ const PersonalInfoSchema = new mongoose.Schema(
     joinDate: {
       type: Date,
     },
+    experienceYears: {
+      type: String,
+      default: "",
+    },
     avatar: {
       type: String,
       default: "👨‍💻",

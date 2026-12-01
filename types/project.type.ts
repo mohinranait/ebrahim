@@ -10,4 +10,5 @@ export interface TProject {
   featured: boolean;
   status: boolean;
   topPriority: number;
+  order?: number;
 }

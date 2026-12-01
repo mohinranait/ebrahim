@@ -1,8 +1,22 @@
+"use client";
+
 import { apiRequest, useApi } from "@/hooks/useApi";
 import { TProject } from "@/types/project.type";
-import { Briefcase, Edit, Eye, Plus, Settings, Trash2 } from "lucide-react";
-import React, { useState } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Briefcase,
+  Edit,
+  Eye,
+  Plus,
+  RotateCcw,
+  Save,
+  Settings,
+  Trash2,
+} from "lucide-react";
+import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
+import { toast } from "sonner";
 import {
   Card,
   CardContent,
@@ -10,14 +24,12 @@ import {
   CardHeader,
   CardTitle,
 } from "../ui/card";
-
 import { Button } from "../ui/button";
 import ProjectForm from "../forms/project-form";
 import { Badge } from "../ui/badge";
 import Image from "next/image";
 
 const ProjectSectionAdmin = () => {
-  // API calls
   const {
     data: projects,
     loading: projectsLoading,
@@ -26,7 +38,56 @@ const ProjectSectionAdmin = () => {
 
   const [isProjectDialogOpen, setIsProjectDialogOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<TProject | null>(null);
-  console.log({ projects });
+  const [orderedProjects, setOrderedProjects] = useState<TProject[]>([]);
+  const [hasOrderChanges, setHasOrderChanges] = useState(false);
+  const [savingOrder, setSavingOrder] = useState(false);
+
+  useEffect(() => {
+    if (projects) {
+      setOrderedProjects(projects);
+      setHasOrderChanges(false);
+    }
+  }, [projects]);
+
+  const moveProject = (index: number, direction: "up" | "down") => {
+    const targetIndex = direction === "up" ? index - 1 : index + 1;
+    if (targetIndex < 0 || targetIndex >= orderedProjects.length) return;
+    const next = [...orderedProjects];
+    const [moved] = next.splice(index, 1);
+    next.splice(targetIndex, 0, moved);
+    setOrderedProjects(next);
+    setHasOrderChanges(true);
+  };
+
+  const handleResetOrder = () => {
+    if (projects) {
+      setOrderedProjects(projects);
+      setHasOrderChanges(false);
+    }
+  };
+
+  const handleSaveOrder = async () => {
+    if (orderedProjects.length === 0) return;
+    setSavingOrder(true);
+    const result = await apiRequest<TProject[]>("/api/projects/reorder", {
+      method: "PUT",
+      body: JSON.stringify({
+        orderedIds: orderedProjects.map((project) => project._id),
+      }),
+    });
+
+    if (result.success) {
+      if (result.data) {
+        setOrderedProjects(result.data);
+      }
+      setHasOrderChanges(false);
+      toast.success("Project positions saved! Home page updated.");
+      refetchProjects();
+    } else {
+      toast.error(result.error || "Failed to save project order");
+    }
+    setSavingOrder(false);
+  };
 
   const handleDeleteProject = async (id: string) => {
     if (confirm("Are you sure you want to delete this project?")) {
@@ -34,9 +95,10 @@ const ProjectSectionAdmin = () => {
         method: "DELETE",
       });
       if (result.success) {
+        toast.success("Project deleted");
         refetchProjects();
       } else {
-        alert("Failed to delete project");
+        toast.error(result.error || "Failed to delete project");
       }
     }
   };
@@ -48,10 +110,11 @@ const ProjectSectionAdmin = () => {
     });
 
     if (result.success) {
+      toast.success("Project added");
       refetchProjects();
       setIsProjectDialogOpen(false);
     } else {
-      alert("Failed to add project");
+      toast.error(result.error || "Failed to add project");
     }
   };
 
@@ -62,11 +125,12 @@ const ProjectSectionAdmin = () => {
     });
 
     if (result.success) {
+      toast.success("Project updated");
       refetchProjects();
       setEditingProject(null);
       setIsProjectDialogOpen(false);
     } else {
-      alert("Failed to update project");
+      toast.error(result.error || "Failed to update project");
     }
   };
 
@@ -121,22 +185,52 @@ const ProjectSectionAdmin = () => {
       {/* Projects Management */}
       <Card className="bg-white/20 dark:bg-gray-800/20 backdrop-blur-xl border border-white/30 dark:border-gray-700/30">
         <CardHeader>
-          <div className="flex justify-between items-center">
+          <div className="flex flex-wrap justify-between items-center gap-3">
             <div>
               <CardTitle className="text-gray-800 dark:text-white">
                 Projects
               </CardTitle>
               <CardDescription className="text-gray-600 dark:text-gray-300">
-                Manage your portfolio projects
+                Use Up / Down arrows to arrange project positions, then click
+                Save Order
               </CardDescription>
             </div>
-            <Button
-              onClick={() => setIsProjectDialogOpen(true)}
-              className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white"
-            >
-              <Plus className="mr-2 h-4 w-4" />
-              Add Project
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {hasOrderChanges && (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleResetOrder}
+                    disabled={savingOrder}
+                  >
+                    <RotateCcw className="mr-1.5 h-4 w-4" />
+                    Reset
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={handleSaveOrder}
+                    disabled={savingOrder}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                  >
+                    <Save className="mr-1.5 h-4 w-4" />
+                    {savingOrder ? "Saving..." : "Save Order"}
+                  </Button>
+                </>
+              )}
+              <Button
+                onClick={() => {
+                  setEditingProject(null);
+                  setIsProjectDialogOpen(true);
+                }}
+                className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white"
+              >
+                <Plus className="mr-2 h-4 w-4" />
+                Add Project
+              </Button>
+            </div>
           </div>
         </CardHeader>
         <CardContent>
@@ -144,24 +238,60 @@ const ProjectSectionAdmin = () => {
             <div className="text-center py-8">Loading projects...</div>
           ) : (
             <div className="space-y-4">
-              {projects?.map((project) => (
+              {orderedProjects.map((project, index) => (
                 <motion.div
                   key={project._id}
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  className="flex gap-4 justify-between p-4 rounded-lg bg-white/10 dark:bg-gray-700/10 border border-white/20 dark:border-gray-600/20"
+                  layout
+                  transition={{ type: "spring", stiffness: 400, damping: 32 }}
+                  className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center p-4 rounded-xl bg-white/10 dark:bg-gray-800/40 border border-white/20 dark:border-gray-700/60"
                 >
-                  <div className="w-[200px] max-h-[150px]">
+                  {/* Position & Up/Down Reorder Controls */}
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="w-7 text-center font-mono text-xs font-semibold text-muted-foreground">
+                      #{index + 1}
+                    </span>
+                    <div className="flex flex-col gap-1">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        aria-label={`Move ${project.title} up`}
+                        disabled={index === 0 || savingOrder}
+                        onClick={() => moveProject(index, "up")}
+                        className="h-7 w-7"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        aria-label={`Move ${project.title} down`}
+                        disabled={
+                          index === orderedProjects.length - 1 || savingOrder
+                        }
+                        onClick={() => moveProject(index, "down")}
+                        className="h-7 w-7"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Thumbnail */}
+                  <div className="w-full sm:w-[160px] h-[100px] shrink-0 overflow-hidden rounded-md bg-secondary">
                     <Image
-                      src={project?.image}
+                      src={project?.image || "/placeholder.svg"}
                       width={200}
-                      height={200}
-                      alt="image"
-                      className="rounded-md max-h-[130px] object-cover"
+                      height={130}
+                      alt={project.title}
+                      className="w-full h-full object-cover"
                     />
                   </div>
-                  <div className="flex-1">
-                    <div className="flex items-center space-x-3 mb-2">
+
+                  {/* Content */}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 mb-1.5">
                       <h3 className="font-semibold text-gray-800 dark:text-white">
                         {project.title}
                       </h3>
@@ -170,6 +300,12 @@ const ProjectSectionAdmin = () => {
                           Featured
                         </Badge>
                       )}
+                      <Badge
+                        variant={project.status ? "default" : "destructive"}
+                        className="text-xs"
+                      >
+                        {project?.status ? "Active" : "Pending"}
+                      </Badge>
                     </div>
                     <p className="text-sm text-gray-600 dark:text-gray-300 mb-2 line-clamp-2">
                       {project.description}
@@ -182,13 +318,13 @@ const ProjectSectionAdmin = () => {
                       ))}
                     </div>
                   </div>
-                  <div className="flex items-center space-x-2 ml-4">
-                    <Badge variant={project.status ? "default" : "destructive"}>
-                      {project?.status ? "Active" : "Pending"}
-                    </Badge>
+
+                  {/* Actions */}
+                  <div className="flex items-center gap-1 shrink-0">
                     <Button
                       variant="ghost"
                       size="sm"
+                      aria-label={`Edit ${project.title}`}
                       onClick={() => {
                         setEditingProject(project);
                         setIsProjectDialogOpen(true);
@@ -199,6 +335,7 @@ const ProjectSectionAdmin = () => {
                     <Button
                       variant="ghost"
                       size="sm"
+                      aria-label={`Delete ${project.title}`}
                       onClick={() => handleDeleteProject(project._id)}
                       className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
                     >

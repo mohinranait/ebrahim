@@ -24,6 +24,7 @@ export default function PersonalInfoForm({
     phone: personalInfo.phone || "",
     location: personalInfo.location || "",
     company: personalInfo.company || "",
+    experienceYears: personalInfo.experienceYears || "",
     avatar: personalInfo.avatar || "👨‍💻",
     github: personalInfo.socialLinks?.github || "",
     linkedin: personalInfo.socialLinks?.linkedin || "",
@@ -41,6 +42,7 @@ export default function PersonalInfoForm({
       phone: personalInfo.phone || "",
       location: personalInfo.location || "",
       company: personalInfo.company || "",
+      experienceYears: personalInfo.experienceYears || "",
       avatar: personalInfo.avatar || "👨‍💻",
       github: personalInfo.socialLinks?.github || "",
       linkedin: personalInfo.socialLinks?.linkedin || "",
@@ -60,6 +62,7 @@ export default function PersonalInfoForm({
       phone: formData.phone,
       location: formData.location,
       company: formData.company,
+      experienceYears: formData.experienceYears,
       avatar: formData.avatar,
       resumeUrl: formData.resumeUrl,
       socialLinks: {
@@ -133,7 +136,7 @@ export default function PersonalInfoForm({
         </div>
       </div>
 
-      <div className="grid md:grid-cols-2 gap-4">
+      <div className="grid md:grid-cols-3 gap-4">
         <div>
           <Label htmlFor="location">Location</Label>
           <Input
@@ -152,6 +155,17 @@ export default function PersonalInfoForm({
             onChange={(e) =>
               setFormData({ ...formData, company: e.target.value })
             }
+          />
+        </div>
+        <div>
+          <Label htmlFor="experienceYears">Years Experience</Label>
+          <Input
+            id="experienceYears"
+            value={formData.experienceYears}
+            onChange={(e) =>
+              setFormData({ ...formData, experienceYears: e.target.value })
+            }
+            placeholder="e.g. 2.5+"
           />
         </div>
       </div>

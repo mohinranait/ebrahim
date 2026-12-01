@@ -62,7 +62,9 @@ export function AboutSection({
   skills,
   github,
 }: AboutSectionProps) {
-  const yearsExp = computeExperienceYears(personalInfo.joinDate);
+  const yearsExp =
+    personalInfo.experienceYears?.trim() ||
+    computeExperienceYears(personalInfo.joinDate);
   const avatarSrc =
     personalInfo.avatar &&
     (personalInfo.avatar.startsWith("http") ||
@@ -161,13 +163,13 @@ export function AboutSection({
                   Engineering Mindset
                 </Badge>
                 <span className="font-mono text-xs text-muted-foreground">
-                  MERN • Next.js • TypeScript
+                  Next.js • Prisma • PostgreSQL • MERN
                 </span>
               </div>
               <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
                 {personalInfo.bio} I focus on crafting full-stack applications
                 with clean API contracts, responsive component design systems,
-                and resilient MongoDB / Node.js backends that scale smoothly in
+                and resilient PostgreSQL / Node.js backends that scale smoothly in
                 production.
               </p>
             </div>

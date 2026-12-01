@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import connectDB from "@/lib/mongodb";
 import PersonalInfo from "@/models/PersonalInfo";
 
@@ -61,6 +61,7 @@ export async function PUT(request: NextRequest) {
       "phone",
       "location",
       "company",
+      "experienceYears",
       "avatar",
       "resumeUrl",
     ] as const;
@@ -96,6 +97,8 @@ export async function PUT(request: NextRequest) {
       personalInfo = await PersonalInfo.create(updatePayload);
     }
 
+    revalidateTag("portfolio");
+    revalidateTag("github");
     revalidatePath("/");
     revalidatePath("/cv");
     revalidatePath("/admin/profile");

@@ -42,4 +42,6 @@ const SkillSchema = new mongoose.Schema(
   },
 )
 
+SkillSchema.index({ order: 1, createdAt: -1 })
+
 export default mongoose.models.Skill || mongoose.model("Skill", SkillSchema)
